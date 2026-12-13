@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.env
+.env.*
+.secrets/
+infra/nginx/default.conf
+*.dump
+.vscode/
+.DS_Store
+evidence/
+infra/backups/

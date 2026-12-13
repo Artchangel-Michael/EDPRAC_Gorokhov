@@ -1,0 +1,79 @@
+# Развертывание стенда tenantdesk: секреты, конфигурация балансировщика, запуск и проверка.
+# Запуск из каталога 2026_gorokhov/:
+#   uvx --from ansible-core ansible-playbook -i infra/ansible/inventory.ini infra/ansible/deploy.yml
+- name: Развернуть стенд tenantdesk
+  hosts: stand
+  gather_facts: false
+  vars:
+    infra_dir: "{{ playbook_dir }}/.."
+    compose: "docker compose -f {{ infra_dir }}/docker-compose.yml --env-file {{ infra_dir }}/.env"
+    lb_url: "http://127.0.0.1:8081"
+
+  tasks:
+    - name: Проверить, что Docker доступен
+      ansible.builtin.command: docker version --format "{{ '{{' }}.Server.Version{{ '}}' }}"
+      changed_when: false
+
+    - name: Создать каталог секретов с доступом только для владельца
+      ansible.builtin.file:
+        path: "{{ infra_dir }}/.secrets"
+        state: directory
+        mode: "0700"
+
+    - name: Сгенерировать пароль базы данных (создается один раз)
+      ansible.builtin.set_fact:
+        db_password: "{{ lookup('ansible.builtin.password', infra_dir + '/.secrets/db_password', chars=['ascii_letters', 'digits'], length=24) }}"
+      no_log: true
+
+    - name: Сформировать файл окружения .env
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: "{{ infra_dir }}/.env"
+        mode: "0600"
+      no_log: true
+
+    - name: Создать каталог nginx
+      ansible.builtin.file:
+        path: "{{ infra_dir }}/nginx"
+        state: directory
+        mode: "0755"
+
+    - name: Сформировать конфигурацию nginx по числу реплик
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: "{{ infra_dir }}/nginx/default.conf"
+        mode: "0644"
+      notify: Перечитать конфигурацию nginx
+
+    - name: Собрать образ и запустить сервисы
+      ansible.builtin.command: "{{ compose }} up -d --build --wait"
+      environment:
+        BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      register: up
+      changed_when: up.stderr is search('Started|Recreated|Created')
+
+    - name: Проверить /health через балансировщик
+      ansible.builtin.uri:
+        url: "{{ lb_url }}/health"
+        return_content: true
+      register: health
+      retries: 10
+      delay: 3
+      until: health.status == 200
+
+    - name: Проверить, что проект плана строится по данным из PostgreSQL
+      ansible.builtin.uri:
+        url: "{{ lb_url }}/plan"
+        return_content: true
+      register: plan
+      failed_when: plan.json.assigned is not defined
+
+    - name: Итог проверки
+      ansible.builtin.debug:
+        msg: "отвечает реплика {{ health.json.host }}; работ в проекте плана: {{ plan.json.assigned | length }}, ждут согласия арендатора: {{ plan.json.waiting_consent | length }}"
+
+  handlers:
+    - name: Перечитать конфигурацию nginx
+      ansible.builtin.command: "{{ compose }} exec lb nginx -s reload"
+      changed_when: true
+      failed_when: false

@@ -1,0 +1,13 @@
+sla_class,priority,reaction_h,resolve_h
+A,P1,1,4
+A,P2,4,12
+A,P3,12,48
+A,P4,24,96
+B,P1,2,8
+B,P2,8,24
+B,P3,24,72
+B,P4,48,120
+C,P1,4,12
+C,P2,12,48
+C,P3,48,96
+C,P4,72,168
