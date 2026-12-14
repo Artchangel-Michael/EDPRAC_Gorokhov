@@ -99,24 +99,3 @@ bash infra/collect_evidence.sh
 
 Не подменять фактические результаты данными отчёта. Скрипт не удаляет существующую БД. Для полного сброса учебного стенда (УДАЛЯЕТ все данные PostgreSQL этого проекта) из infra: `docker compose down -v` и затем снова плейбук из корня. Используйте только если данные точно не нужны.
 
-## 6. GitHub
-
-Из корня проекта после `uv sync`:
-
-```bash
-git init -b main
-git config user.name "Gorokhov M. A."
-git config user.email "YOUR_EMAIL"
-git add .
-git status
-git commit -m "Implement tenantdesk training project"
-```
-
-В GitHub создать пустой репозиторий `practice_gorokhov` без README, затем:
-
-```bash
-git remote add origin https://github.com/YOUR_LOGIN/practice_gorokhov.git
-git push -u origin main
-```
-
-Для HTTPS используйте авторизацию GitHub (не пароль аккаунта). Не публикуйте `.env`, `.secrets`, дампы, виртуальные окружения. `.gitignore` уже включён; проверяйте `git status`. Ссылка на собственный репозиторий вставляется в приложение Д.
